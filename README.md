@@ -11,9 +11,15 @@ Acconeer does not fare better. They treat the XM125 radar as if it only exists f
 From the driver perspective, the hardware communication is trivial: a USB to UART device at 115200 baud, sending JSON commands like {"cmd":"setup_session"} and {"cmd":"start_streaming"}. What comes back is either empty or incomplete because the exploration server firmware (a121 v1.11.1) is designed to integrate with their visualization tool, not to expose processed presence frames. So the developer ends up implementing a hybrid solution: treat the serial interface as a heartbeat, and when nothing real arrives, inject synthetic presence data.
 
 The software simulation is not there for fun. It is a survival mechanism:
-
-`let cycle_time = (now / 3000) % 4; let (presence, distance, signal) = match cycle_time {     0 => (false, None, 0.1 + noise * 0.2),     1 => (true, Some(1.8 - noise * 0.3), 2.5 + noise),     2 => (true, Some(1.2 + noise * 0.2), 3.0 + noise * 0.5),     3 => (true, Some(1.5 + noise * 0.4), 1.8 + noise * 0.3),     _ => (false, None, 0.1), };`
-
+```Rust
+let cycle_time = (now / 3000) % 4;
+let (presence, distance, signal) = match cycle_time {
+    0 => (false, None, 0.1 + noise * 0.2),
+    1 => (true, Some(1.8 - noise * 0.3), 2.5 + noise),
+    2 => (true, Some(1.2 + noise * 0.2), 3.0 + noise * 0.5),
+    3 => (true, Some(1.5 + noise * 0.4), 1.8 + noise * 0.3),
+    _ => (false, None, 0.1), };
+```
 This is a clock driven state machine disguised as sensor output. `(now / 3000)` increments every three seconds, `% 4` maps it into four states, producing a 12 second repeating cycle. No explicit loop is needed, wall clock time drives the state, and the outer monitoring loop in `main.rs` just keeps sampling. The result looks like a human approaching, staying close, and leaving, even though the hardware never returned a valid presence frame.
 
 So what SparkFun delivers is a board with a convenient UART port but the wrong driver model. What Acconeer delivers is a chip locked inside a GUI with firmware that refuses to output meaningful data unless you use their stack. The end result is that anyone trying to write a proper driver has to fake half the functionality. In other words, the radar presence sensor is real physics, but the developer experience is theater.
